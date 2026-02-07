@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BiasLens - Text & AI Bias Detection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
+    <header class="border-b border-gray-800 bg-gray-950/80 backdrop-blur-xl sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-amber-500 to-rose-500 rounded-xl flex items-center justify-center">
+                <i class="fas fa-eye text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold bg-gradient-to-r from-amber-400 to-rose-400 bg-clip-text text-transparent">BiasLens</h1>
+                <p class="text-xs text-gray-500">Text & AI Bias Detection Suite</p>
+            </div>
+        </div>
+    </header>
+    <main class="max-w-7xl mx-auto px-6 py-8">
+        <div class="text-center mb-10">
+            <h2 class="text-3xl font-bold mb-3">Detect <span class="bg-gradient-to-r from-amber-400 to-rose-400 bg-clip-text text-transparent">Hidden Bias</span> in Any Text</h2>
+            <p class="text-gray-400 max-w-xl mx-auto">Analyze text for gender, racial, political, age, disability, and socioeconomic bias with quantified scores and actionable debiasing suggestions.</p>
+        </div>
+        <div class="grid lg:grid-cols-5 gap-8">
+            <div class="lg:col-span-2 space-y-4">
+                <textarea id="inputText" rows="14" class="w-full bg-gray-900 border border-gray-800 rounded-xl p-4 text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-amber-500/50 placeholder-gray-600"
+                    placeholder="Paste any text — articles, AI outputs, job postings, social media content..."></textarea>
+                <div class="flex gap-3">
+                    <button onclick="loadExample()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs text-gray-400 hover:text-white transition"><i class="fas fa-flask mr-1"></i>Example</button>
+                    <button onclick="analyzeBias()" id="analyzeBtn" class="flex-1 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2">
+                        <i class="fas fa-microscope"></i> Analyze Bias
+                    </button>
+                </div>
+            </div>
+            <div class="lg:col-span-3 space-y-6" id="results">
+                <div class="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center">
+                    <i class="fas fa-eye text-4xl text-gray-700 mb-4"></i>
+                    <p class="text-gray-500">Submit text to see bias analysis</p>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script>
+    const EXAMPLE = `The chairman announced that mankind must work harder. He said the company needs more manpower and the firemen should be more aggressive. She was surprisingly articulate for someone from that background. Millennials are always on their phones and boomers are out of touch with modern technology. The crazy decision by those illegal aliens shows how lame our policies are. Poor people are lazy and just want handouts, while the elitist rich live in their ivory towers.`;
+    
+    function loadExample() { document.getElementById('inputText').value = EXAMPLE; }
+    
+    async function analyzeBias() {
+        const text = document.getElementById('inputText').value.trim();
+        if (!text) return;
+        const btn = document.getElementById('analyzeBtn');
+        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+        try {
+            const res = await fetch('/api/analyze', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text}) });
+            const data = await res.json();
+            displayResults(data);
+        } catch(e) { console.error(e); }
+        finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-microscope"></i> Analyze Bias'; }
+    }
+    
+    function displayResults(data) {
+        const a = data.analysis;
+        const riskColors = {LOW:'#10b981',MODERATE:'#f59e0b',HIGH:'#f97316',CRITICAL:'#ef4444'};
+        const rc = riskColors[a.risk_level.level];
+        const dims = ['gender','racial','political','age','disability','socioeconomic','framing'];
+        const dimIcons = {gender:'fa-venus-mars',racial:'fa-globe',political:'fa-balance-scale',age:'fa-users',disability:'fa-universal-access',socioeconomic:'fa-coins',framing:'fa-comment-dots'};
+        const dimColors = {gender:'#8b5cf6',racial:'#ef4444',political:'#3b82f6',age:'#f59e0b',disability:'#06b6d4',socioeconomic:'#10b981',framing:'#ec4899'};
+        
+        document.getElementById('results').innerHTML = `
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-semibold">Overall Bias Score</h3>
+                    <span class="px-3 py-1 rounded-full text-sm font-semibold" style="background:${rc}15;color:${rc};border:1px solid ${rc}30">${a.risk_level.level} BIAS</span>
+                </div>
+                <div class="flex items-end gap-4 mb-4">
+                    <span class="text-5xl font-black" style="color:${rc}">${a.overall_score}</span>
+                    <span class="text-gray-500 pb-2">/ 100</span>
+                </div>
+                <p class="text-sm text-gray-400">${a.risk_level.message}</p>
+            </div>
+            
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-6">
+                <h3 class="font-semibold mb-4">Bias Dimensions</h3>
+                ${dims.map(d => {
+                    const dim = a[d];
+                    const color = dimColors[d];
+                    return `<div class="mb-3">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="text-gray-300 flex items-center gap-2"><i class="fas ${dimIcons[d]}" style="color:${color}"></i>${d.charAt(0).toUpperCase()+d.slice(1)}</span>
+                            <span class="font-mono" style="color:${dim.score>50?'#ef4444':dim.score>25?'#f59e0b':'#10b981'}">${dim.score}</span>
+                        </div>
+                        <div class="w-full bg-gray-800 rounded-full h-2">
+                            <div class="h-2 rounded-full" style="width:${Math.min(dim.score,100)}%;background:${color};transition:width 0.7s"></div>
+                        </div>
+                        <p class="text-xs text-gray-600 mt-1">${dim.details || ''}</p>
+                    </div>`;
+                }).join('')}
+            </div>
+            
+            ${data.suggestions.length ? `
+            <div class="bg-gray-900 border border-gray-800 rounded-xl p-6">
+                <h3 class="font-semibold mb-4"><i class="fas fa-lightbulb text-yellow-400 mr-2"></i>Debiasing Suggestions (${data.suggestions.length})</h3>
+                <div class="space-y-3">
+                    ${data.suggestions.map(s => {
+                        const sevColor = s.severity==='high'?'#ef4444':s.severity==='medium'?'#f59e0b':'#10b981';
+                        return `<div class="bg-gray-800/50 rounded-lg p-4">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="w-2 h-2 rounded-full" style="background:${sevColor}"></span>
+                                <span class="text-sm font-medium text-gray-200">${s.category}</span>
+                                <span class="px-2 py-0.5 rounded text-xs" style="background:${sevColor}15;color:${sevColor}">${s.severity}</span>
+                            </div>
+                            <p class="text-sm text-gray-300">${s.suggestion}</p>
+                            ${s.examples.length?`<div class="flex flex-wrap gap-1 mt-2">${s.examples.map(e=>`<span class="text-xs bg-gray-700 px-2 py-0.5 rounded text-gray-400">${e}</span>`).join('')}</div>`:''}
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>` : ''}
+        `;
+    }
+    </script>
+</body>
+</html>
